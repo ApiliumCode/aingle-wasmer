@@ -158,7 +158,7 @@ This crate is part of the [AIngle](https://github.com/ApiliumCode/aingle) ecosys
 
 ## License
 
-Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.
+This project retains its [Apache 2.0 license](LICENSE). AIngle Community 0.17 uses [MPL 2.0](https://www.mozilla.org/MPL/2.0/) for the engine. Separate Enterprise modules and services are offered by contract. Earlier engine releases keep their original terms.
 
 ---
 
