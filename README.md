@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ApiliumCode/aingle/main/assets/aingle.svg" alt="AIngle Logo" width="200"/>
+  <img src="brand/aingle-mark.svg" alt="AIngle Logo" width="72" height="72"/>
 </p>
 
 <h1 align="center">aingle-wasmer</h1>
