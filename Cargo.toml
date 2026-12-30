@@ -12,6 +12,7 @@ authors = ["AIngle Core Dev Team <devcore@apilium.com>"]
 edition = "2021"
 
 [workspace.dependencies]
+aingle_middleware_bytes = { package = "aingle_wasmer_bytes", version = "=0.0.1", path = "crates/bytes" }
 # Internal crates (compatible names)
 aingle_wasmer_common = { version = "=0.0.1", path = "crates/common" }
 aingle_wasmer_codec = { version = "=0.0.1", path = "crates/codec" }

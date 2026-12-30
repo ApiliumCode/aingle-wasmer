@@ -19,6 +19,8 @@
 
 ## Overview
 
+The [MessagePack compatibility library](crates/bytes) retains its [MIT license](crates/bytes/LICENSE). Host and guest use the same codec, including when packaged for the registry.
+
 High-performance, memory-efficient WASM runtime for executing WebAssembly code within the AIngle platform. Designed specifically for IoT devices and AI agents with:
 
 - **Zero-copy envelope protocol** with versioning and checksums

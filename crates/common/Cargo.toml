@@ -11,7 +11,7 @@ edition.workspace = true
 
 [dependencies]
 # Optional: aingle middleware bytes integration for SerializedBytesError
-aingle_middleware_bytes = { version = "0.0.3", optional = true }
+aingle_middleware_bytes = { workspace = true, optional = true }
 
 # Serialization support (no_std compatible)
 serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }

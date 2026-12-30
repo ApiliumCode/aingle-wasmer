@@ -36,7 +36,9 @@ jobs:
           workspace = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]
           assert workspace["package"]["license"] == "Apache-2.0"
           for path in Path("crates").glob("*/Cargo.toml"):
-              assert tomllib.loads(path.read_text())["package"]["license"] == {"workspace": True}, path
+              expected = "MIT" if path.parent.name == "bytes" else {"workspace": True}
+              assert tomllib.loads(path.read_text())["package"]["license"] == expected, path
+          assert "MIT License" in Path("crates/bytes/LICENSE").read_text()
           PY
 
   check:
@@ -55,6 +57,25 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
       - run: cargo check --locked --workspace
+      - name: Check packaged MessagePack dependencies
+        run: |
+          cargo package --locked --no-verify --workspace
+          python3 - <<'PY'
+          from pathlib import Path
+          import tarfile, tomllib
+          archives = list(Path("target/package").glob("aingle_wasmer_*.crate"))
+          assert len(archives) == len(list(Path("crates").glob("*/Cargo.toml")))
+          for path in archives:
+              with tarfile.open(path) as archive:
+                  packages = tomllib.loads(archive.extractfile(f"{path.stem}/Cargo.lock").read().decode())["package"]
+              names = {p["name"] for p in packages}
+              assert "aingle_middleware_bytes" not in names, path
+              if not path.name.startswith("aingle_wasmer_codec-"):
+                  assert {"aingle_wasmer_bytes", "rmp-serde"} <= names, path
+              for package in packages:
+                  if package["name"] == "rmp-serde":
+                      assert tuple(map(int, package["version"].split(".")[:2])) >= (1, 3), path
+          PY
 
   test:
     name: Test
