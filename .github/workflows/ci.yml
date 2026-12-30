@@ -9,12 +9,43 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+permissions:
+  contents: read
+
 jobs:
+  license:
+    name: Apache 2.0 license and Community notice
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify license text and attribution
+        shell: bash
+        run: |
+          # The reviewed license text is independent of the Community engine.
+          echo 'b259cda4905405e4a1a465195a56618ccd1c71ab6aca8a3026695aabc6762d7e  LICENSE' | sha256sum --check
+          grep -Fq '[Apache 2.0 license](LICENSE)' README.md
+          grep -Fq 'AIngle Community' README.md
+          grep -Fq '[MPL 2.0](https://www.mozilla.org/MPL/2.0/)' README.md
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+
+          workspace = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]
+          assert workspace["package"]["license"] == "Apache-2.0"
+          for path in Path("crates").glob("*/Cargo.toml"):
+              assert tomllib.loads(path.read_text())["package"]["license"] == {"workspace": True}, path
+          PY
+
   check:
     name: Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/cache@v4
         with:
@@ -30,6 +61,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/cache@v4
         with:
@@ -45,6 +78,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -55,6 +90,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
