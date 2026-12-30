@@ -54,7 +54,7 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - run: cargo check --workspace
+      - run: cargo check --locked --workspace
 
   test:
     name: Test
@@ -71,7 +71,7 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - run: cargo test --workspace
+      - run: cargo test --locked --workspace
 
   fmt:
     name: Format
@@ -102,5 +102,5 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - run: cargo clippy --workspace -- -W clippy::all
+      - run: cargo clippy --locked --workspace -- -W clippy::all
         continue-on-error: true
