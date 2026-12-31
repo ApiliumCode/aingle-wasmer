@@ -59,12 +59,15 @@ jobs:
       - run: cargo check --locked --workspace
       - name: Check packaged MessagePack dependencies
         run: |
-          cargo package --locked --no-verify --workspace
+          cargo package --locked --no-verify --workspace --exclude aingle_wasmer_host
           python3 - <<'PY'
           from pathlib import Path
           import tarfile, tomllib
           archives = list(Path("target/package").glob("aingle_wasmer_*.crate"))
-          assert len(archives) == len(list(Path("crates").glob("*/Cargo.toml")))
+          host = tomllib.loads(Path("crates/host/Cargo.toml").read_text())["package"]
+          assert host["publish"] is False
+          expected = {"aingle_wasmer_" + name for name in ("bytes", "common", "codec", "guest")}
+          assert {path.stem.rsplit("-", 1)[0] for path in archives} == expected
           for path in archives:
               with tarfile.open(path) as archive:
                   packages = tomllib.loads(archive.extractfile(f"{path.stem}/Cargo.lock").read().decode())["package"]
@@ -77,9 +80,23 @@ jobs:
                       assert tuple(map(int, package["version"].split(".")[:2])) >= (1, 3), path
           PY
 
-  test:
-    name: Test
+  audit:
+    name: Audit locked dependencies
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --deny warnings
+
+  test:
+    name: Test on ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,6 +110,7 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
       - run: cargo test --locked --workspace
+      - run: cargo test --locked -p wasmer-derive --lib
 
   fmt:
     name: Format

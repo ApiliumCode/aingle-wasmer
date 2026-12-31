@@ -37,16 +37,21 @@ impl ModuleCache {
     pub fn new(cache_path: Option<PathBuf>) -> Self {
         #[cfg(any(feature = "wasmer_sys_dev", feature = "wasmer_sys_prod"))]
         {
-            Self {
-                modules: RwLock::new(HashMap::new()),
-                cache_path,
-                engine: Engine::default(),
-            }
+            Self::with_engine(cache_path, Engine::default())
         }
 
         #[cfg(not(any(feature = "wasmer_sys_dev", feature = "wasmer_sys_prod")))]
         {
             Self { cache_path }
+        }
+    }
+
+    #[cfg(any(feature = "wasmer_sys_dev", feature = "wasmer_sys_prod"))]
+    pub(crate) fn with_engine(cache_path: Option<PathBuf>, engine: Engine) -> Self {
+        Self {
+            modules: RwLock::new(HashMap::new()),
+            cache_path,
+            engine,
         }
     }
 

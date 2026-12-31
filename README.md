@@ -9,8 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://crates.io/crates/aingle_wasm_host"><img src="https://img.shields.io/crates/v/aingle_wasm_host.svg" alt="Crates.io"/></a>
-  <a href="https://docs.rs/aingle_wasm_host"><img src="https://docs.rs/aingle_wasm_host/badge.svg" alt="Documentation"/></a>
   <a href="https://github.com/ApiliumCode/aingle-wasmer/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"/></a>
   <a href="https://github.com/ApiliumCode/aingle-wasmer/actions"><img src="https://github.com/ApiliumCode/aingle-wasmer/workflows/CI/badge.svg" alt="CI Status"/></a>
 </p>
@@ -19,7 +17,10 @@
 
 ## Overview
 
-The [MessagePack compatibility library](crates/bytes) retains its [MIT license](crates/bytes/LICENSE). Host and guest use the same codec, including when packaged for the registry.
+The [MessagePack compatibility library](crates/bytes) retains its [MIT license](crates/bytes/LICENSE). Host and guest use the same codec. Build the host from this locked workspace.
+Cargo omits the [Wasmer security patches](vendor/README.md) from registry packages
+and ignores dependency-level patches in other workspaces. Host publication is
+disabled until the upstream dependency graph passes the same audit.
 
 High-performance, memory-efficient WASM runtime for executing WebAssembly code within the AIngle platform. Designed specifically for IoT devices and AI agents with:
 
@@ -37,7 +38,7 @@ High-performance, memory-efficient WASM runtime for executing WebAssembly code w
 │                                                              │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐  │
 │  │    types     │  │    codec     │  │  guest / host    │  │
-│  │  (no_std)    │──│  (checksum)  │──│  (wasmer 6.0)    │  │
+│  │  (no_std)    │──│  (checksum)  │──│  (wasmer 6.1)    │  │
 │  └──────────────┘  └──────────────┘  └──────────────────┘  │
 │                                                              │
 │  Envelope Protocol:                                         │
@@ -53,17 +54,17 @@ High-performance, memory-efficient WASM runtime for executing WebAssembly code w
 
 | Crate | Description | no_std |
 |-------|-------------|--------|
-| `aingle_wasm_types` | Core types, envelope, traits | Yes |
-| `aingle_wasm_codec` | Encode/decode with CRC32 | No |
-| `aingle_wasm_guest` | Guest utilities + arena allocator | No |
-| `aingle_wasm_host` | Wasmer 6.0 execution engine | No |
+| `aingle_wasmer_common` | Core types, envelope, traits | Yes |
+| `aingle_wasmer_codec` | Encode/decode with CRC32 | No |
+| `aingle_wasmer_guest` | Guest utilities + arena allocator | No |
+| `aingle_wasmer_host` | Wasmer 6.1 execution engine | No |
 
 ## Quick Start
 
 ### Host Side (Conductor)
 
 ```rust
-use aingle_wasm_host::prelude::*;
+use aingle_wasmer_host::prelude::*;
 
 fn main() -> Result<(), HostError> {
     // Create engine with metering
@@ -73,9 +74,9 @@ fn main() -> Result<(), HostError> {
     };
     let engine = WasmEngine::new(config)?;
 
-    // Compile and cache module
+    // Compile with the configured instruction budget
     let wasm_bytes = include_bytes!("my_module.wasm");
-    let module = engine.compile_cached(b"my_module", wasm_bytes)?;
+    let module = engine.compile(wasm_bytes)?;
 
     // Create instance and call function
     let mut instance = WasmInstance::new(&engine, &module)?;
@@ -88,7 +89,7 @@ fn main() -> Result<(), HostError> {
 ### Guest Side (WASM Module)
 
 ```rust
-use aingle_wasm_guest::prelude::*;
+use aingle_wasmer_guest::prelude::*;
 
 // Define host functions to import
 host_externs!(__my_host_fn);
@@ -133,7 +134,7 @@ pub extern "C" fn my_function(ptr: u32, len: u32) -> u64 {
 EngineConfig {
     metering_limit: 100_000_000_000,  // Max operations
     canonicalize_nans: true,          // Deterministic NaN
-    cache_size: 256 * 1024 * 1024,    // 256MB cache
+    cache_path: None,                 // In-memory cache only
     static_memory_bound: 0x4000,      // iOS compatibility
 }
 ```
@@ -150,7 +151,8 @@ wasmer_sys_prod = ["wasmer/llvm"]      # Optimized runtime
 ## Testing
 
 ```bash
-cargo test --workspace
+cargo test --locked --workspace
+cargo audit --deny warnings
 cargo bench
 ```
 

@@ -40,8 +40,8 @@ bytes = "1"
 crc32fast = "1.4"
 
 # WASM runtime
-wasmer = { version = "6.0.0", default-features = false }
-wasmer-middlewares = { version = "6.0.0" }
+wasmer = { version = "=6.1.0", default-features = false }
+wasmer-middlewares = { version = "=6.1.0" }
 
 # Tracing
 tracing = "0.1"
@@ -59,3 +59,11 @@ codegen-units = 1
 
 [profile.release.package.tests]
 debug = true
+
+# Keep Wasmer 6 native metering on Windows. See vendor/README.md.
+[patch.crates-io]
+wasmer = { path = "vendor/wasmer" }
+wasmer-compiler = { path = "vendor/wasmer-compiler" }
+wasmer-derive = { path = "vendor/wasmer-derive" }
+shared-buffer = { path = "vendor/shared-buffer" }
+object = { path = "vendor/object" }

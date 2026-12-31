@@ -1,0 +1,22 @@
+# Local compatibility patch. See ../README.md for provenance and scope.
+[package]
+publish = false
+edition = "2021"
+rust-version = "1.64.0"
+name = "shared-buffer"
+version = "0.1.4"
+authors = ["Wasmer Engineering Team <engineering@wasmer.io>"]
+description = "An abstraction over buffers backed by memory-mapped files or bytes in memory"
+homepage = "https://github.com/wasmerio/shared-buffer.git"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/wasmerio/shared-buffer.git"
+
+[dependencies.bytes]
+version = "1.4.0"
+
+[dependencies.memmap2]
+version = "0.9.12"
+
+[dev-dependencies.tempfile]
+version = "3.5.0"

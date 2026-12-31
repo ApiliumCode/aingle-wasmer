@@ -1,0 +1,17 @@
+[package]
+name = "object"
+version = "0.32.2"
+publish = false
+edition = "2021"
+license = "Apache-2.0"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+object-core = { package = "object", git = "https://github.com/gimli-rs/object", rev = "2d68842893187898e4a6a4190237e42932464345", version = "=0.32.2", default-features = false }
+
+[features]
+default = ["read"]
+read = ["object-core/read"]
+write = ["object-core/write"]
