@@ -17,12 +17,32 @@ cargo audit --deny warnings
 cargo package --locked --no-verify --workspace --exclude aingle_wasmer_host
 ```
 
-Cargo reads `[patch.crates-io]` only from the workspace root. Packaging the host
-without those patches resolved `ruzstd 0.5.0`, `memmap2 0.6.2`, `paste 1.0.15`
-and `proc-macro-error2 2.0.1` again. Only the host is excluded from publication.
-Downstream Git and path users must copy all five patch entries to their own
-workspace root, adjust paths to this checkout and audit their own lockfile.
+Cargo reads `[patch.crates-io]` only from the workspace root. Without these
+patches the host previously resolved `ruzstd 0.5.0`, `memmap2 0.6.2`,
+`paste 1.0.15` and `proc-macro-error2 2.0.1`. The host now requests the
+`aingle-host-patches` feature, which each of the five local packages declares.
+Cargo rejects missing patches before compilation. Verify the pinned sources
+separately. Only the host is excluded from publication.
 The guest, common, codec and bytes packages do not require these patches.
+
+### Using the host from another workspace
+
+From a reviewed Git revision available on the upstream remote, run
+`python3 scripts/host-consumer.py` (Python 3.11+). Merge the printed
+`[dependencies]` entry into the application crate and all five
+`[patch.crates-io]` entries into its workspace root. Keep the same full Git
+revision on all six entries. These patches affect the entire consuming
+workspace. Check for conflicts with existing Wasmer or object dependencies.
+
+Run `cargo check` in the application, review and commit its own `Cargo.lock`,
+then run `cargo audit --deny warnings` and `cargo test --locked`. The Git
+dependency's lockfile does not control versions in the consuming workspace.
+
+Run `python3 scripts/host-consumer.py --check` to test the local Git HEAD
+before distribution. It creates a separate temporary workspace, verifies the
+locked sources, audits the consumer, runs a guest through the public host API
+and checks that removing any one patch breaks resolution. Use `--check-paths`
+instead to test uncommitted changes through local path dependencies.
 
 `WasmEngine` compiles direct and cached modules with a fresh meter per module.
 Use a private cache directory only. Persistent cache files contain executable
@@ -49,7 +69,13 @@ and external integration suites are excluded. Local packages disable publication
 
 The optional LLVM compiler remains an upstream dependency with its own
 [license](https://github.com/wasmerio/wasmer/blob/3189527eec99cfea7e6991328509e72ed0bec2e0/lib/compiler-llvm/LICENSE).
-The default build uses Cranelift.
+The default build uses Cranelift. On Linux with LLVM 18 development libraries,
+Polly and zstd installed, test the alternate compiler separately.
+
+```sh
+LLVM_SYS_180_PREFIX=/usr/lib/llvm-18 cargo test --locked -p aingle_wasmer_host \
+  --no-default-features --features wasmer_sys_prod,std
+```
 
 When upgrading Wasmer, update the API, middleware, types, compiler and derive
 versions together. Recheck the engine lock around `Artifact::new` before

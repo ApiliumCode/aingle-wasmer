@@ -86,16 +86,20 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          # Cargo fetches this checkout as a Git source for the consumer.
+          fetch-depth: 0
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo install cargo-audit --version 0.23.0 --locked
       - run: cargo audit --deny warnings
+      - name: Audit and run a separate Git consumer, then reject incomplete patches
+        run: python3 scripts/host-consumer.py --check
 
   test:
     name: Test on ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -111,6 +115,14 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
       - run: cargo test --locked --workspace
       - run: cargo test --locked -p wasmer-derive --lib
+      - name: Test metering and cache with LLVM 18
+        if: runner.os == 'Linux'
+        env:
+          LLVM_SYS_180_PREFIX: /usr/lib/llvm-18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends llvm-18-dev libpolly-18-dev libzstd-dev
+          cargo test --locked -p aingle_wasmer_host --no-default-features --features wasmer_sys_prod,std
 
   fmt:
     name: Format
@@ -123,6 +135,7 @@ jobs:
         with:
           components: rustfmt
       - run: cargo fmt --all -- --check
+      - run: rustfmt --edition 2021 --check scripts/host-consumer.rs
 
   clippy:
     name: Clippy

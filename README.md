@@ -17,10 +17,11 @@
 
 ## Overview
 
-The [MessagePack compatibility library](crates/bytes) retains its [MIT license](crates/bytes/LICENSE). Host and guest use the same codec. Build the host from this locked workspace.
-Cargo omits the [Wasmer security patches](vendor/README.md) from registry packages
-and ignores dependency-level patches in other workspaces. Host publication is
-disabled until the upstream dependency graph passes the same audit.
+The [MessagePack compatibility library](crates/bytes) retains its [MIT license](crates/bytes/LICENSE). Host and guest use the same codec. Build the host from this locked workspace or use
+the [pinned Git dependencies](vendor/README.md#build-and-distribution) in your
+application. Cargo omits workspace patches from registry packages. Host
+publication remains disabled, and builds with incomplete patches fail during
+dependency resolution.
 
 High-performance, memory-efficient WASM runtime for executing WebAssembly code within the AIngle platform. Designed specifically for IoT devices and AI agents with:
 

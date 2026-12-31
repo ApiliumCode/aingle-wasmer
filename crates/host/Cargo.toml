@@ -14,7 +14,8 @@ edition.workspace = true
 [dependencies]
 aingle_wasmer_common.workspace = true
 aingle_wasmer_codec.workspace = true
-wasmer = { workspace = true, optional = true }
+# Fail dependency resolution if a consuming workspace omits any host patch.
+wasmer = { workspace = true, optional = true, features = ["aingle-host-patches"] }
 wasmer-middlewares = { workspace = true, optional = true }
 wasmer-types = { version = "=6.1.0", optional = true }
 parking_lot.workspace = true

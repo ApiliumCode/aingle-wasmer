@@ -127,6 +127,11 @@ version = "2.2.0"
 optional = true
 
 [features]
+aingle-host-patches = [
+    "shared-buffer/aingle-host-patches",
+    "wasmer-compiler?/aingle-host-patches",
+    "wasmer-derive/aingle-host-patches",
+]
 artifact-size = [
     "dep:loupe",
     "wasmer-vm/artifact-size",

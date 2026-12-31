@@ -139,6 +139,7 @@ version = "0.8.10"
 features = ["xxh64"]
 
 [features]
+aingle-host-patches = ["object/aingle-host-patches"]
 artifact-size = ["dep:loupe"]
 compiler = ["translator"]
 core = [
