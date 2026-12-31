@@ -9,12 +9,45 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+permissions:
+  contents: read
+
 jobs:
+  license:
+    name: Apache 2.0 license and Community notice
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify license text and attribution
+        shell: bash
+        run: |
+          # The reviewed license text is independent of the Community engine.
+          echo 'b259cda4905405e4a1a465195a56618ccd1c71ab6aca8a3026695aabc6762d7e  LICENSE' | sha256sum --check
+          grep -Fq '[Apache 2.0 license](LICENSE)' README.md
+          grep -Fq 'AIngle Community' README.md
+          grep -Fq '[MPL 2.0](https://www.mozilla.org/MPL/2.0/)' README.md
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+
+          workspace = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]
+          assert workspace["package"]["license"] == "Apache-2.0"
+          for path in Path("crates").glob("*/Cargo.toml"):
+              expected = "MIT" if path.parent.name == "bytes" else {"workspace": True}
+              assert tomllib.loads(path.read_text())["package"]["license"] == expected, path
+          assert "MIT License" in Path("crates/bytes/LICENSE").read_text()
+          PY
+
   check:
     name: Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/cache@v4
         with:
@@ -23,13 +56,55 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - run: cargo check --workspace
+      - run: cargo check --locked --workspace
+      - name: Check packaged MessagePack dependencies
+        run: |
+          cargo package --locked --no-verify --workspace --exclude aingle_wasmer_host
+          python3 - <<'PY'
+          from pathlib import Path
+          import tarfile, tomllib
+          archives = list(Path("target/package").glob("aingle_wasmer_*.crate"))
+          host = tomllib.loads(Path("crates/host/Cargo.toml").read_text())["package"]
+          assert host["publish"] is False
+          expected = {"aingle_wasmer_" + name for name in ("bytes", "common", "codec", "guest")}
+          assert {path.stem.rsplit("-", 1)[0] for path in archives} == expected
+          for path in archives:
+              with tarfile.open(path) as archive:
+                  packages = tomllib.loads(archive.extractfile(f"{path.stem}/Cargo.lock").read().decode())["package"]
+              names = {p["name"] for p in packages}
+              assert "aingle_middleware_bytes" not in names, path
+              if not path.name.startswith("aingle_wasmer_codec-"):
+                  assert {"aingle_wasmer_bytes", "rmp-serde"} <= names, path
+              for package in packages:
+                  if package["name"] == "rmp-serde":
+                      assert tuple(map(int, package["version"].split(".")[:2])) >= (1, 3), path
+          PY
 
-  test:
-    name: Test
+  audit:
+    name: Audit locked dependencies
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # Cargo fetches this checkout as a Git source for the consumer.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --deny warnings
+      - name: Audit and run a separate Git consumer, then reject incomplete patches
+        run: python3 scripts/host-consumer.py --check
+
+  test:
+    name: Test on ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/cache@v4
         with:
@@ -38,23 +113,37 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - run: cargo test --workspace
+      - run: cargo test --locked --workspace
+      - run: cargo test --locked -p wasmer-derive --lib
+      - name: Test metering and cache with LLVM 18
+        if: runner.os == 'Linux'
+        env:
+          LLVM_SYS_180_PREFIX: /usr/lib/llvm-18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends llvm-18-dev libpolly-18-dev libzstd-dev
+          cargo test --locked -p aingle_wasmer_host --no-default-features --features wasmer_sys_prod,std
 
   fmt:
     name: Format
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
       - run: cargo fmt --all -- --check
+      - run: rustfmt --edition 2021 --check scripts/host-consumer.rs
 
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -65,5 +154,5 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - run: cargo clippy --workspace -- -W clippy::all
+      - run: cargo clippy --locked --workspace -- -W clippy::all
         continue-on-error: true

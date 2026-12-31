@@ -1,9 +1,13 @@
-#!/usr/bin/env nix-shell
-#! nix-shell ../shell.nix
-#! nix-shell -i bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-set -xe
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-cargo publish --manifest-path=crates/common/Cargo.toml && \
-  cargo publish --manifest-path=crates/host/Cargo.toml && \
-  cargo publish --manifest-path=crates/guest/Cargo.toml
+# Cargo orders workspace packages by dependency and verifies them together.
+# The host needs workspace-only security patches. See vendor/README.md.
+cargo publish --locked \
+  -p aingle_wasmer_bytes \
+  -p aingle_wasmer_common \
+  -p aingle_wasmer_codec \
+  -p aingle_wasmer_guest \
+  "$@"
